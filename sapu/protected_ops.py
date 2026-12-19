@@ -13,9 +13,9 @@ from sapu.bounds import clamp_and_flag
 
 DEFAULT_COSTS: Dict[str, float] = {
     "OFF": 1.0,
-    "BOUNDS": 1.02,
-    "ABFT": 1.08,
-    "ABFT_DMR": 2.2,
+    "BOUNDS": 1.03,
+    "ABFT": 1.25,
+    "ABFT_DMR": 2.4,
     "recompute": 1.0,
 }
 
@@ -47,6 +47,7 @@ class _BaseProtectedOp(nn.Module):
         self.fault_hook: Optional[Callable[[torch.Tensor], torch.Tensor]] = None
         self.weight_fault_hook: Optional[Callable[[torch.Tensor], torch.Tensor]] = None
         self.last_stats: Dict[str, Any] = {}
+        self.last_sample_flagged: Optional[torch.Tensor] = None
 
     def _raw_matmul_tensors(
         self, x: torch.Tensor
@@ -134,6 +135,7 @@ class _BaseProtectedOp(nn.Module):
         residual_error = 0
         flagged_elements = 0
         bounds_flags = 0
+        sample_flagged = torch.zeros(batch_size, dtype=torch.bool, device=x.device)
 
         if mode == "OFF":
             _, _, c_batch = self._raw_matmul_tensors(x)
@@ -147,6 +149,9 @@ class _BaseProtectedOp(nn.Module):
             if self.fault_hook is not None:
                 c_batch = self.fault_hook(c_batch)
             out = self._finalize_output(c_batch, tuple(x.shape))
+            if self.bounds is not None:
+                _, b_mask = clamp_and_flag(out, self.bounds[0], self.bounds[1])
+                sample_flagged |= b_mask.view(batch_size, -1).any(dim=1)
             out, b_samples, b_elems = self._apply_bounds(out)
             bounds_flags = b_samples
             detections = b_samples
@@ -154,14 +159,48 @@ class _BaseProtectedOp(nn.Module):
             cost = self.costs["BOUNDS"]
 
         elif mode == "ABFT":
-            out, detections, corrections, recomputes, uncorrectable, residual_error = (
-                self._run_abft_once(x)
+            a_batch, b_mat, c_batch = self._raw_matmul_tensors(x)
+            if self.fault_hook is not None:
+                c_batch = self.fault_hook(c_batch)
+            c_corr, results = abft_batched(
+                a_batch, b_mat, c_batch, eps_rel=self.eps_rel, eps_abs=self.eps_abs
             )
+            bad_indices = []
+            for idx, res in enumerate(results):
+                if res.status == "corrected":
+                    detections += 1
+                    corrections += 1
+                    sample_flagged[idx] = True
+                elif res.status == "uncorrectable":
+                    detections += 1
+                    uncorrectable += 1
+                    sample_flagged[idx] = True
+                    bad_indices.append(idx)
+            if bad_indices:
+                recomputes += len(bad_indices)
+                x_bad = x[bad_indices]
+                a_re, b_re, c_re = self._raw_matmul_tensors(x_bad)
+                if self.fault_hook is not None:
+                    c_re = self.fault_hook(c_re)
+                c_re_corr, re_results = abft_batched(
+                    a_re, b_re, c_re, eps_rel=self.eps_rel, eps_abs=self.eps_abs
+                )
+                for pos, orig_idx in enumerate(bad_indices):
+                    res2 = re_results[pos]
+                    if res2.status == "corrected":
+                        corrections += 1
+                    elif res2.status == "uncorrectable":
+                        residual_error += 1
+                    c_corr[orig_idx] = c_re_corr[pos]
+            out = self._finalize_output(c_corr, tuple(x.shape))
+            if self.bounds is not None:
+                _, b_mask = clamp_and_flag(out, self.bounds[0], self.bounds[1])
+                sample_flagged |= b_mask.view(batch_size, -1).any(dim=1)
             out, b_samples, b_elems = self._apply_bounds(out)
             bounds_flags = b_samples
             flagged_elements = b_elems
             if b_samples > 0:
-                detections = max(detections, b_samples)
+                detections = max(detections, int(sample_flagged.sum().item()))
             recomp_frac = recomputes / max(1, batch_size)
             cost = self.costs["ABFT"] + recomp_frac * self.costs["recompute"]
 
@@ -177,9 +216,10 @@ class _BaseProtectedOp(nn.Module):
             diff = (out1 - out2).abs()
             tol = 1e-3 + 1e-4 * torch.maximum(out1.abs(), out2.abs())
             mismatch = (diff > tol) | torch.isnan(diff) | torch.isinf(diff)
+            sample_flagged |= mismatch.view(batch_size, -1).any(dim=1)
             if mismatch.any():
                 out3, d3, c3, r3, u3, res3 = self._run_abft_once(x)
-                detections = max(detections, d3, int(mismatch.view(batch_size, -1).any(dim=1).sum().item()))
+                detections = max(detections, d3, int(sample_flagged.sum().item()))
                 corrections += c3
                 recomputes += r3
                 uncorrectable += u3
@@ -188,6 +228,9 @@ class _BaseProtectedOp(nn.Module):
             else:
                 out = out1
 
+            if self.bounds is not None:
+                _, b_mask = clamp_and_flag(out, self.bounds[0], self.bounds[1])
+                sample_flagged |= b_mask.view(batch_size, -1).any(dim=1)
             out, b_samples, b_elems = self._apply_bounds(out)
             bounds_flags = b_samples
             flagged_elements = b_elems
@@ -196,6 +239,8 @@ class _BaseProtectedOp(nn.Module):
 
         else:
             raise ValueError(f"Unknown protection mode: {mode!r}")
+
+        self.last_sample_flagged = sample_flagged
 
         self.last_stats = {
             "layer": self.name,

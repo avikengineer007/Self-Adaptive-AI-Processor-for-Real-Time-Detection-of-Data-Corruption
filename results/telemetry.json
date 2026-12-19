@@ -1,58 +1,58 @@
 {
   "total_inferences": 2000,
-  "total_simulated_cost": 8711.0,
-  "mean_simulated_cost": 4.3555,
-  "total_wall_time_s": 1.8476530000025377,
+  "total_simulated_cost": 9167.0,
+  "mean_simulated_cost": 4.5835,
+  "total_wall_time_s": 1.0737561999976606,
   "totals": {
-    "detections": 787,
-    "corrections": 583,
-    "recomputes": 239,
-    "uncorrectable": 239,
-    "residual_error": 30,
-    "flagged_elements": 39
+    "detections": 850,
+    "corrections": 647,
+    "recomputes": 267,
+    "uncorrectable": 267,
+    "residual_error": 29,
+    "flagged_elements": 38
   },
   "layers": {
     "conv1": {
-      "detections": 188,
-      "corrections": 132,
-      "recomputes": 61,
-      "uncorrectable": 61,
-      "residual_error": 11,
-      "flagged_elements": 7,
-      "simulated_cost": 2176.0,
+      "detections": 214,
+      "corrections": 168,
+      "recomputes": 72,
+      "uncorrectable": 72,
+      "residual_error": 6,
+      "flagged_elements": 1,
+      "simulated_cost": 2297.0,
       "calls": 40,
       "samples_processed": 2000
     },
     "conv2": {
-      "detections": 187,
-      "corrections": 138,
-      "recomputes": 51,
-      "uncorrectable": 51,
-      "residual_error": 8,
-      "flagged_elements": 9,
-      "simulated_cost": 2166.0,
+      "detections": 213,
+      "corrections": 155,
+      "recomputes": 76,
+      "uncorrectable": 76,
+      "residual_error": 7,
+      "flagged_elements": 6,
+      "simulated_cost": 2301.0,
       "calls": 40,
       "samples_processed": 2000
     },
     "fc1": {
-      "detections": 212,
-      "corrections": 162,
-      "recomputes": 70,
-      "uncorrectable": 70,
-      "residual_error": 8,
-      "flagged_elements": 13,
-      "simulated_cost": 2191.0,
+      "detections": 223,
+      "corrections": 166,
+      "recomputes": 66,
+      "uncorrectable": 66,
+      "residual_error": 6,
+      "flagged_elements": 14,
+      "simulated_cost": 2291.0,
       "calls": 40,
       "samples_processed": 2000
     },
     "fc2": {
       "detections": 200,
-      "corrections": 151,
-      "recomputes": 57,
-      "uncorrectable": 57,
-      "residual_error": 3,
-      "flagged_elements": 10,
-      "simulated_cost": 2178.0,
+      "corrections": 158,
+      "recomputes": 53,
+      "uncorrectable": 53,
+      "residual_error": 10,
+      "flagged_elements": 17,
+      "simulated_cost": 2278.0,
       "calls": 40,
       "samples_processed": 2000
     }
@@ -157,22 +157,22 @@
     {
       "inference_idx": 600,
       "global_fault_rate": 0.06,
-      "conv1": "BOUNDS",
-      "conv2": "BOUNDS",
+      "conv1": "ABFT",
+      "conv2": "ABFT",
       "fc1": "ABFT",
       "fc2": "ABFT"
     },
     {
       "inference_idx": 650,
-      "global_fault_rate": 0.196,
-      "conv1": "BOUNDS",
-      "conv2": "BOUNDS",
+      "global_fault_rate": 0.35200000000000004,
+      "conv1": "ABFT",
+      "conv2": "ABFT",
       "fc1": "ABFT",
       "fc2": "ABFT"
     },
     {
       "inference_idx": 700,
-      "global_fault_rate": 0.3528,
+      "global_fault_rate": 0.6016000000000001,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -180,7 +180,7 @@
     },
     {
       "inference_idx": 750,
-      "global_fault_rate": 0.53424,
+      "global_fault_rate": 0.7492800000000002,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -188,7 +188,7 @@
     },
     {
       "inference_idx": 800,
-      "global_fault_rate": 0.7593920000000001,
+      "global_fault_rate": 0.9074240000000002,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -196,7 +196,7 @@
     },
     {
       "inference_idx": 850,
-      "global_fault_rate": 0.9235136000000002,
+      "global_fault_rate": 1.0539392000000003,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -204,7 +204,7 @@
     },
     {
       "inference_idx": 900,
-      "global_fault_rate": 1.0228108800000002,
+      "global_fault_rate": 1.1071513600000003,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -212,7 +212,7 @@
     },
     {
       "inference_idx": 950,
-      "global_fault_rate": 1.1302487040000002,
+      "global_fault_rate": 1.1897210880000002,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -220,7 +220,7 @@
     },
     {
       "inference_idx": 1000,
-      "global_fault_rate": 1.2041989632000003,
+      "global_fault_rate": 1.2557768704000003,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -228,7 +228,7 @@
     },
     {
       "inference_idx": 1050,
-      "global_fault_rate": 1.2673591705600002,
+      "global_fault_rate": 1.2926214963200002,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -236,7 +236,7 @@
     },
     {
       "inference_idx": 1100,
-      "global_fault_rate": 1.3618873364480004,
+      "global_fault_rate": 1.3540971970560003,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -244,7 +244,7 @@
     },
     {
       "inference_idx": 1150,
-      "global_fault_rate": 1.3855098691584005,
+      "global_fault_rate": 1.4152777576448003,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -252,7 +252,7 @@
     },
     {
       "inference_idx": 1200,
-      "global_fault_rate": 1.1084078953267205,
+      "global_fault_rate": 1.1322222061158402,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -260,7 +260,7 @@
     },
     {
       "inference_idx": 1250,
-      "global_fault_rate": 0.8867263162613764,
+      "global_fault_rate": 0.9057777648926723,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -268,7 +268,7 @@
     },
     {
       "inference_idx": 1300,
-      "global_fault_rate": 0.7093810530091011,
+      "global_fault_rate": 0.7246222119141379,
       "conv1": "ABFT",
       "conv2": "ABFT",
       "fc1": "ABFT",
@@ -276,107 +276,107 @@
     },
     {
       "inference_idx": 1350,
-      "global_fault_rate": 0.5675048424072809,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1400,
-      "global_fault_rate": 0.45400387392582475,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1450,
-      "global_fault_rate": 0.36320309914065985,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1500,
-      "global_fault_rate": 0.2905624793125279,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1550,
-      "global_fault_rate": 0.23244998345002232,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1600,
-      "global_fault_rate": 0.18595998676001788,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1650,
-      "global_fault_rate": 0.1487679894080143,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1700,
-      "global_fault_rate": 0.11901439152641145,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1750,
-      "global_fault_rate": 0.09521151322112917,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1800,
-      "global_fault_rate": 0.07616921057690335,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1850,
-      "global_fault_rate": 0.06093536846152268,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1900,
-      "global_fault_rate": 0.048748294769218145,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     },
     {
       "inference_idx": 1950,
-      "global_fault_rate": 0.03899863581537452,
-      "conv1": "ABFT",
-      "conv2": "ABFT",
-      "fc1": "ABFT",
-      "fc2": "ABFT"
+      "global_fault_rate": 0.0,
+      "conv1": "BOUNDS",
+      "conv2": "BOUNDS",
+      "fc1": "BOUNDS",
+      "fc2": "BOUNDS"
     }
   ]
 }

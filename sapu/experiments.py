@@ -1,4 +1,4 @@
-"""Experiment campaign and time-varying adaptive scenario runner."""
+"""Experiment campaign, time-varying, and mostly-clean scenario runner."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from tqdm import tqdm
 
 from sapu.engine import ProtectedModel
 from sapu.faults import FaultInjector
-from sapu.metrics import compute_run_metrics
+from sapu.metrics import METRIC_DEFINITIONS, compute_run_metrics
 
-CONFIGS = ["NONE", "BOUNDS_ONLY", "STATIC_ABFT", "TMR", "ADAPTIVE"]
+CONFIGS = ["NONE", "BOUNDS_ONLY", "STATIC_ABFT", "TMR", "TMR_CLASS_VOTE", "ADAPTIVE"]
 
 
 def _collect_dataset_batches(
@@ -53,7 +53,7 @@ def run_campaign(
     quick: bool = False,
     device: str = "cpu",
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    """Run the full fault-injection campaign and time-varying scenario."""
+    """Run the full fault-injection campaign, time-varying, and mostly-clean scenarios."""
     exp_cfg = cfg["experiments"]
     n_images = 200 if quick else int(exp_cfg["n_test_images"])
     batch_size = int(exp_cfg["batch_size"])
@@ -73,24 +73,26 @@ def run_campaign(
     for _, yb in batches:
         targets.extend(yb.tolist())
 
-    # Clean reference predictions from plain base_model
+    # Clean reference logits and predictions from plain base_model
     protected_model.base_model.eval()
-    clean_preds: List[int] = []
+    clean_logits_list: List[torch.Tensor] = []
     with torch.no_grad():
         for xb, _ in batches:
-            preds = protected_model.base_model(xb).argmax(dim=1)
-            clean_preds.extend(preds.tolist())
+            clean_logits_list.append(protected_model.base_model(xb))
+    clean_logits = torch.cat(clean_logits_list, dim=0)
+    clean_preds: List[int] = clean_logits.argmax(dim=1).tolist()
     clean_acc = sum(int(p == y) for p, y in zip(clean_preds, targets)) / len(targets)
 
     injector = FaultInjector(seed=seed)
     rows: List[Dict[str, Any]] = []
+    harmful_masks: Dict[Tuple[str, str, float], List[bool]] = {}
 
     combos = [
         (config_name, kind, bit_pos, rate)
-        for config_name in CONFIGS
         for kind in fault_kinds
         for bit_pos in bit_positions
         for rate in fault_rates
+        for config_name in CONFIGS
     ]
 
     for config_name, kind, bit_pos, rate in tqdm(combos, desc="Campaign", leave=False):
@@ -98,13 +100,27 @@ def run_campaign(
         protected_model.set_static_mode(config_name)
         injector.reset_rng(seed)
 
-        run_preds: List[int] = []
+        run_logits_list: List[torch.Tensor] = []
+        flagged_list: List[bool] = []
         with injector.active(
             protected_model, rate=rate, kind=kind, bit_position=bit_pos
         ):
             for xb, _ in batches:
                 logits = protected_model.predict(xb)
-                run_preds.extend(logits.argmax(dim=1).tolist())
+                run_logits_list.append(logits)
+                if protected_model.last_batch_flagged is not None:
+                    flagged_list.extend(protected_model.last_batch_flagged.tolist())
+                else:
+                    flagged_list.extend([False] * int(xb.size(0)))
+
+        run_logits = torch.cat(run_logits_list, dim=0)
+        run_preds = run_logits.argmax(dim=1).tolist()
+
+        key = (kind, bit_pos, rate)
+        if config_name == "NONE":
+            diff = (run_logits - clean_logits).abs().amax(dim=1)
+            bad = (diff > 1e-3) | torch.isnan(run_logits).any(dim=1) | torch.isinf(run_logits).any(dim=1)
+            harmful_masks[key] = bad.tolist()
 
         telem_sum = protected_model.telemetry.summary_dict()
         metrics = compute_run_metrics(
@@ -115,6 +131,9 @@ def run_campaign(
             telemetry_summary=telem_sum,
             fault_log=injector.fault_log,
             fault_rate=rate,
+            config_name=config_name,
+            harmful_sample_mask=harmful_masks.get(key),
+            flagged_sample_mask=flagged_list,
         )
         row: Dict[str, Any] = {
             "config": config_name,
@@ -129,24 +148,61 @@ def run_campaign(
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(results_dir, "campaign.csv"), index=False)
 
-    # Time-varying scenario: ADAPTIVE vs STATIC_ABFT
-    tv_summary = run_time_varying_scenario(
+    # Time-varying scenario (600 clean -> 600 rate 2.0 -> 800 clean)
+    tv_summary = _run_schedule_scenario(
         protected_model=protected_model,
         batches=batches,
-        cfg=cfg,
-        quick=quick,
+        total_inf=600 if quick else int(exp_cfg["time_varying"]["total_inferences"]),
+        fault_start=200 if quick else int(exp_cfg["time_varying"]["phase1_end"]),
+        fault_end=400 if quick else int(exp_cfg["time_varying"]["phase2_end"]),
+        high_rate=float(exp_cfg["time_varying"]["high_rate"]),
+        seed=seed,
+        results_dir=results_dir,
+        dump_trace=True,
     )
 
-    # Dump final telemetry from ADAPTIVE time-varying run
+    # Mostly-clean scenario (90% clean, 10% rate 2.0)
+    mc_cfg = exp_cfg["mostly_clean"]
+    mc_summary = _run_schedule_scenario(
+        protected_model=protected_model,
+        batches=batches,
+        total_inf=600 if quick else int(mc_cfg["total_inferences"]),
+        fault_start=270 if quick else int(mc_cfg["fault_start"]),
+        fault_end=330 if quick else int(mc_cfg["fault_end"]),
+        high_rate=float(mc_cfg["high_rate"]),
+        seed=seed,
+        results_dir=results_dir,
+        dump_trace=False,
+    )
+
+    per_rate = (
+        df.groupby(["config", "fault_rate"])[
+            ["accuracy", "mean_simulated_cost", "accuracy_per_unit_cost", "detection_coverage"]
+        ]
+        .mean()
+        .reset_index()
+        .to_dict(orient="records")
+    )
+
     summary = {
         "clean_accuracy": clean_acc,
         "n_test_images": len(targets),
+        "metric_definitions": METRIC_DEFINITIONS,
         "campaign_by_config": df.groupby("config")[
-            ["accuracy", "mean_simulated_cost", "detection_coverage", "residual_error_rate"]
+            [
+                "accuracy",
+                "mean_simulated_cost",
+                "accuracy_per_unit_cost",
+                "detection_coverage",
+                "harmful_fault_rate",
+                "residual_error_rate",
+            ]
         ]
         .mean()
         .to_dict(orient="index"),
+        "campaign_by_rate": per_rate,
         "time_varying": tv_summary,
+        "mostly_clean": mc_summary,
     }
     with open(os.path.join(results_dir, "summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
@@ -154,26 +210,23 @@ def run_campaign(
     return df, summary
 
 
-def run_time_varying_scenario(
+def _run_schedule_scenario(
     protected_model: ProtectedModel,
     batches: List[Tuple[torch.Tensor, torch.Tensor]],
-    cfg: Dict[str, Any],
-    quick: bool = False,
+    total_inf: int,
+    fault_start: int,
+    fault_end: int,
+    high_rate: float,
+    seed: int,
+    results_dir: str,
+    dump_trace: bool,
 ) -> Dict[str, Any]:
-    """Run 2000-inference (or 600 in quick mode) time-varying fault rate scenario."""
-    tv_cfg = cfg["experiments"]["time_varying"]
-    total_inf = 600 if quick else int(tv_cfg["total_inferences"])
-    p1_end = 200 if quick else int(tv_cfg["phase1_end"])
-    p2_end = 400 if quick else int(tv_cfg["phase2_end"])
-    high_rate = float(tv_cfg["high_rate"])
-    seed = int(cfg["seed"])
-    results_dir = cfg["results_dir"]
-
+    """Run scheduled fault-rate scenario for STATIC_ABFT vs ADAPTIVE."""
     batch_size = batches[0][0].size(0)
     n_steps = max(1, total_inf // batch_size)
     injector = FaultInjector(seed=seed)
 
-    results: Dict[str, Dict[str, float]] = {}
+    results: Dict[str, Any] = {}
     trace_rows: List[Dict[str, Any]] = []
 
     for mode_name in ["STATIC_ABFT", "ADAPTIVE"]:
@@ -187,12 +240,7 @@ def run_time_varying_scenario(
 
         for step in range(n_steps):
             inf_idx = step * batch_size
-            if inf_idx < p1_end:
-                rate = 0.0
-            elif inf_idx < p2_end:
-                rate = high_rate
-            else:
-                rate = 0.0
+            rate = high_rate if (fault_start <= inf_idx < fault_end) else 0.0
 
             xb, yb = batches[step % len(batches)]
             with injector.active(
@@ -210,12 +258,8 @@ def run_time_varying_scenario(
             recent_acc.append(batch_acc)
             rolling = sum(recent_acc[-5:]) / len(recent_acc[-5:])
 
-            plan = (
-                protected_model.controller.plan()
-                if mode_name == "ADAPTIVE"
-                else {n: "ABFT" for n in protected_model.layer_names}
-            )
-            if mode_name == "ADAPTIVE":
+            if dump_trace and mode_name == "ADAPTIVE":
+                plan = protected_model.controller.plan()
                 trace_row: Dict[str, Any] = {
                     "inference_idx": inf_idx + batch_size,
                     "fault_rate": rate,
@@ -226,7 +270,7 @@ def run_time_varying_scenario(
                     trace_row[f"mode_{lname}"] = lmode
                 trace_rows.append(trace_row)
 
-        if mode_name == "ADAPTIVE":
+        if dump_trace and mode_name == "ADAPTIVE":
             protected_model.telemetry.dump(
                 json_path=os.path.join(results_dir, "telemetry.json"),
                 csv_path=os.path.join(results_dir, "telemetry_events.csv"),
@@ -239,7 +283,12 @@ def run_time_varying_scenario(
             "total_inferences": float(total),
         }
 
-    pd.DataFrame(trace_rows).to_csv(
-        os.path.join(results_dir, "time_varying.csv"), index=False
-    )
+    c_abft = results["STATIC_ABFT"]["mean_simulated_cost"]
+    c_adap = results["ADAPTIVE"]["mean_simulated_cost"]
+    results["cost_saving_fraction"] = (c_abft - c_adap) / c_abft if c_abft > 0 else 0.0
+
+    if dump_trace:
+        pd.DataFrame(trace_rows).to_csv(
+            os.path.join(results_dir, "time_varying.csv"), index=False
+        )
     return results

@@ -66,7 +66,8 @@ class ProtectedModel(nn.Module):
         self.detector = detector or CombinedDetector()
         self._telemetry = Telemetry(self.layer_names)
         self.static_mode: Optional[str] = None
-        self.tmr_cost_per_op = float((costs or {}).get("TMR", 3.0))
+        self.tmr_cost_per_op = float((costs or {}).get("TMR", 3.1))
+        self.last_batch_flagged: Optional[torch.Tensor] = None
 
     @property
     def telemetry(self) -> Telemetry:
@@ -96,6 +97,7 @@ class ProtectedModel(nn.Module):
             "ABFT": "ABFT",
             "ABFT_DMR": "ABFT_DMR",
             "TMR": "TMR",
+            "TMR_CLASS_VOTE": "TMR_CLASS_VOTE",
         }
         if mode not in alias:
             raise ValueError(f"Unknown static mode: {mode!r}")
@@ -111,10 +113,13 @@ class ProtectedModel(nn.Module):
         batch_size = int(x.shape[0])
         snap = TelemetrySnapshot(batch_size=batch_size)
         batch_cost = 0.0
+        batch_flagged = torch.zeros(batch_size, dtype=torch.bool, device=x.device)
 
         for name, op in self.ops:
             mode = plan[name]
             cur = op(cur, mode=mode)
+            if op.last_sample_flagged is not None:
+                batch_flagged |= op.last_sample_flagged
             st = op.last_stats
             batch_cost += float(st["simulated_cost"])
             snap.layer_detections[name] = int(st["detections"])
@@ -146,6 +151,7 @@ class ProtectedModel(nn.Module):
                         "residual_error",
                         f"count={st['residual_error']}",
                     )
+        self.last_batch_flagged = batch_flagged
         return cur, snap, batch_cost
 
     def predict(self, x: torch.Tensor) -> torch.Tensor:
@@ -155,17 +161,36 @@ class ProtectedModel(nn.Module):
         batch_size = int(x.shape[0])
 
         with torch.no_grad():
-            if self.static_mode == "TMR":
+            if self.static_mode in {"TMR", "TMR_CLASS_VOTE"}:
                 off_plan = {name: "OFF" for name in self.layer_names}
                 out1, _, _ = self._run_once_with_plan(x, off_plan, record_telemetry=False)
                 out2, _, _ = self._run_once_with_plan(x, off_plan, record_telemetry=False)
                 out3, _, _ = self._run_once_with_plan(x, off_plan, record_telemetry=False)
-                logits = torch.median(torch.stack([out1, out2, out3], dim=0), dim=0).values
+
+                if self.static_mode == "TMR":
+                    logits = torch.median(torch.stack([out1, out2, out3], dim=0), dim=0).values
+                    d12 = (out1 - out2).abs().amax(dim=1) > 1e-3
+                    d23 = (out2 - out3).abs().amax(dim=1) > 1e-3
+                    d13 = (out1 - out3).abs().amax(dim=1) > 1e-3
+                    disagree = d12 | d23 | d13 | torch.isnan(out1).any(dim=1) | torch.isnan(out2).any(dim=1) | torch.isnan(out3).any(dim=1)
+                else:
+                    p1 = out1.argmax(dim=1)
+                    p2 = out2.argmax(dim=1)
+                    p3 = out3.argmax(dim=1)
+                    disagree = (p1 != p2) | (p2 != p3) | (p1 != p3)
+                    # Majority vote on class; tie breaks to replica 0 (p1)
+                    winner = torch.where(p2 == p3, p2, p1)
+                    logits = torch.full((batch_size, out1.shape[1]), -1e9, device=out1.device, dtype=out1.dtype)
+                    logits.scatter_(1, winner.unsqueeze(1), 1.0)
+
+                self.last_batch_flagged = disagree
+                n_det = int(disagree.sum().item())
                 batch_cost = self.tmr_cost_per_op * len(self.ops)
-                for name in self.layer_names:
+                for idx_l, name in enumerate(self.layer_names):
                     self._telemetry.record_op(
                         layer=name,
                         batch_size=batch_size,
+                        detections=n_det if idx_l == 0 else 0,
                         simulated_cost=self.tmr_cost_per_op * batch_size,
                     )
             else:

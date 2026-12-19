@@ -18,25 +18,30 @@ bounds:
   margin: 0.1
   bounds_path: results/bounds.json
 
+# Simulated cost model (in units of one raw op).
+# An (N+1)x(N+1) checksum systolic array costs (N+1)^2/N^2 - 1 (~27% at N=8,
+# ~13% at N=16), so ABFT = 1.25 is hardware-representative. TMR = 3.1 models
+# 3x execution plus 0.1 voting overhead. Each recompute adds 1.0 per op.
 costs:
   OFF: 1.0
-  BOUNDS: 1.02
-  ABFT: 1.08
-  ABFT_DMR: 2.2
+  BOUNDS: 1.03
+  ABFT: 1.25
+  ABFT_DMR: 2.4
   recompute: 1.0
-  TMR: 3.0
+  TMR: 3.1
 
 controller:
   alpha: 0.2
-  escalate_threshold: 0.02
-  global_escalate_threshold: 0.01
+  escalate_threshold: 0.015
+  global_escalate_threshold: 0.005
   deescalate_clean_steps: 200
   energy_budget: null
   criticality_samples: 500
   criticality_path: results/criticality.json
 
 detector:
-  learned_detector: true
+  # Auxiliary signal only; disabled by default when recall < 0.5
+  learned_detector: false
   learned_detector_path: results/learned_detector.json
 
 experiments:
@@ -49,4 +54,9 @@ experiments:
     total_inferences: 2000
     phase1_end: 600
     phase2_end: 1200
+    high_rate: 2.0
+  mostly_clean:
+    total_inferences: 2000
+    fault_start: 900
+    fault_end: 1100
     high_rate: 2.0

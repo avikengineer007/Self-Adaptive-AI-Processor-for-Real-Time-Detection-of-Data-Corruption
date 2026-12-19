@@ -1,26 +1,29 @@
 inference_idx,layer,event_type,details
+600,conv1,mode_change,"BOUNDS->ABFT: escalate(rate=0.0040, global=0.0600)"
+600,conv2,mode_change,"BOUNDS->ABFT: escalate(rate=0.0080, global=0.0600)"
 600,fc1,mode_change,"BOUNDS->ABFT: escalate(rate=0.0280, global=0.0600)"
 600,fc2,mode_change,"BOUNDS->ABFT: escalate(rate=0.0200, global=0.0600)"
+650,fc1,residual_error,count=1
+700,conv1,residual_error,count=1
 700,fc1,residual_error,count=1
-700,fc2,residual_error,count=1
-700,conv1,mode_change,"BOUNDS->ABFT: escalate(rate=0.0210, global=0.3528)"
-700,conv2,mode_change,"BOUNDS->ABFT: escalate(rate=0.0235, global=0.3528)"
-750,fc1,residual_error,count=2
-750,fc2,residual_error,count=1
-800,fc1,residual_error,count=1
-850,conv1,residual_error,count=2
+750,conv2,residual_error,count=2
+750,fc1,residual_error,count=1
+800,conv1,residual_error,count=3
+800,fc2,residual_error,count=3
 850,conv2,residual_error,count=2
-850,fc1,residual_error,count=2
 850,fc2,residual_error,count=1
 900,conv1,residual_error,count=1
-950,conv1,residual_error,count=3
-950,conv2,residual_error,count=1
-1000,conv2,residual_error,count=1
-1050,conv1,residual_error,count=3
+900,fc1,residual_error,count=1
+900,fc2,residual_error,count=1
+1000,fc1,residual_error,count=1
+1000,fc2,residual_error,count=2
 1050,conv2,residual_error,count=2
-1100,conv1,residual_error,count=1
 1100,conv2,residual_error,count=1
 1100,fc1,residual_error,count=1
+1100,fc2,residual_error,count=1
 1150,conv1,residual_error,count=1
-1150,conv2,residual_error,count=1
-1150,fc1,residual_error,count=1
+1150,fc2,residual_error,count=2
+1350,conv1,mode_change,"ABFT->BOUNDS: deescalate(clean_steps=200, rate=0.1488)"
+1350,conv2,mode_change,"ABFT->BOUNDS: deescalate(clean_steps=200, rate=0.1494)"
+1350,fc1,mode_change,"ABFT->BOUNDS: deescalate(clean_steps=200, rate=0.1478)"
+1350,fc2,mode_change,"ABFT->BOUNDS: deescalate(clean_steps=200, rate=0.1337)"

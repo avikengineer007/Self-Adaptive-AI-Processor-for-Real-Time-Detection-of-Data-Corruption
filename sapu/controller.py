@@ -206,6 +206,10 @@ class AdaptiveController:
                 should_escalate = (
                     rate > self.escalate_threshold
                     or (
+                        self.global_fault_rate > self.escalate_threshold
+                        and cur_idx < MODE_ORDER.index("ABFT")
+                    )
+                    or (
                         name in self.top_critical_layers
                         and self.global_fault_rate > self.global_escalate_threshold
                         and cur_idx < MODE_ORDER.index("ABFT")
@@ -221,8 +225,6 @@ class AdaptiveController:
                 self.clean_inferences[name] = 0
             elif (
                 self.clean_inferences[name] >= self.deescalate_clean_steps
-                and rate < hysteresis_low
-                and self.global_fault_rate < self.global_escalate_threshold * 0.5
                 and cur_idx > MODE_ORDER.index("BOUNDS")
             ):
                 self._set_mode(
@@ -232,6 +234,9 @@ class AdaptiveController:
                     f"deescalate(clean_steps={self.clean_inferences[name]}, rate={rate:.4f})",
                 )
                 self.clean_inferences[name] = 0
+                self.layer_fault_rates[name] = 0.0
+                self.layer_uncorr_rates[name] = 0.0
+                self.global_fault_rate = 0.0
 
         self._apply_energy_budget(inference_idx, reason="energy_budget_cap")
         return self.mode_change_log[prev_log_len:]

@@ -1,58 +1,50 @@
 # SAPU-RTL: Synthesizable Self-Adaptive ABFT Systolic-Array Accelerator
 
-`sapu-rtl` is a synthesizable SystemVerilog-2012 hardware implementation of an INT8 output-stationary systolic-array matrix-multiply accelerator with real-time Algorithm-Based Fault Tolerance (ABFT), bounds clamping, and an adaptive protection controller, verified with `cocotb` + `Verilator` against a bit-exact NumPy golden model.
+`sapu-rtl` is a synthesizable SystemVerilog-2012 hardware implementation of an INT8 output-stationary systolic-array matrix-multiply accelerator with real-time Algorithm-Based Fault Tolerance (ABFT), bounds clamping, and an adaptive protection controller, verified against a bit-exact NumPy golden model (`tb/golden.py`).
 
 ## Block Diagram (Architecture)
 
 1. **CSR Bus (`csr.sv`)**: Valid/ready register interface configuring tile dimensions (`k_len`), protection thresholds, bounds, and test-only fault injection.
 2. **ABFT Encoder (`abft_encoder.sv`)**: Computes widened 16-bit column sums of `A` and row sums of `B` as inputs stream in.
-3. **Systolic Array (`systolic_array.sv`, `pe.sv`)**: `(N+1) x (N+1)` output-stationary PE grid (`N=8`, INT8 inputs, INT32 accumulators, 40-bit checksum lanes). The extra row and column compute expected column and row checksums in parallel in `K + 2N - 1` cycles.
+3. **Systolic Array (`systolic_array.sv`, `pe.sv`)**: `(N+1) x (N+1)` output-stationary PE grid (`N=8`, INT8 inputs, INT32 accumulators, `CHK_W=40`-bit checksum lanes). The extra row and column compute expected column and row checksums in parallel in `K + 2N - 1` cycles.
 4. **ABFT Checker & Corrector (`abft_checker.sv`, `abft_corrector.sv`)**: Compares actual vs. expected row/column sums, classifies `CLEAN`, `CORRECTED`, `CHECKSUM_FAULT`, or `UNCORRECTABLE`, and requests recomputation on multi-bit or streaming-input faults.
 5. **Bounds Unit (`bounds_unit.sv`)**: Pipelined 1-element/cycle range clamp with sticky flag and clip counter.
 6. **Adaptive Controller (`adaptive_ctrl.sv`)**: 4-level FSM (`L0_OFF`, `L1_BOUNDS`, `L2_ABFT`, `L3_DMR`) driven by a shift-based EWMA fault-rate estimator with hysteresis, floor/ceiling bounds, and energy-budget capping.
 
-## Why Integer ABFT Needs No Tolerance
+## Why Integer ABFT Needs No Tolerance & `CHK_W=40` Overflow Proof
 
-In the floating-point `sapu` Python model, non-associative rounding requires a relative/absolute tolerance (`eps_rel`, `eps_abs`), which can mask small mantissa corruptions. In `sapu-rtl`, INT8 × INT8 → INT32 accumulation and 40-bit checksums (`CHK_W = 40`) are **exact integer arithmetic** with zero rounding error and zero overflow, so **any** non-zero checksum delta (`row_delta != 0` or `col_delta != 0`) is unambiguously a hardware fault.
+In `sapu-rtl`, INT8 × INT8 → INT32 accumulation is **exact integer arithmetic** with zero rounding error, so any non-zero checksum delta (`row_delta != 0` or `col_delta != 0`) is unambiguously a hardware fault. To guarantee checksum accumulators never overflow for `N = 8, K_MAX = 64`:
+- Maximum magnitude of one INT8 × INT8 product: `128 × 128 = 16,384`.
+- Maximum magnitude of one row or column sum of `C` (`N = 8`, `K_MAX = 64`): `8 × 64 × 16,384 = 8,388,608` (`< 2^23`), which fits comfortably inside signed 40-bit `CHK_W = 40` (range `±5.49 × 10^11`).
 
-## CSR Register Map
+## How to Run (Docker & WSL2 Routes)
 
-| Offset | Name | Description |
-|---|---|---|
-| `0x00` | `CTRL` | `[0]` start, `[1]` clear_counters, `[9:2]` `k_len`, `[10]` `energy_budget_en`, `[12:11]` `energy_max_level` |
-| `0x04` | `STATUS` | `[0]` busy, `[1]` done_sticky, `[3:2]` `current_level`, `[5:4]` `last_abft_status`, `[6]` `bounds_sticky` |
-| `0x08` | `PROT_CFG` | `[1:0]` floor, `[3:2]` ceiling, `[7:4]` `decay_shift`, `[8]` `static_mode_en`, `[10:9]` `static_level` |
-| `0x0C` | `ESCALATE_THRESH` | `[15:0]` fault-rate escalation threshold |
-| `0x10` | `HYSTERESIS` | `[15:0]` de-escalation hysteresis |
-| `0x14` | `DEESCALATE_CLEAN` | `[15:0]` consecutive clean tiles before de-escalation |
-| `0x18` | `BOUNDS_LO` | `[31:0]` signed lower clamp bound |
-| `0x1C` | `BOUNDS_HI` | `[31:0]` signed upper clamp bound |
-| `0x20`–`0x34` | `CNT_*` | Counters: `CLEAN`, `CORRECTED`, `UNCORRECTABLE`, `CHECKSUM_FAULT`, `RECOMPUTE`, `BOUNDS_CLIP` |
-| `0x38` | `FAULT_EST_LOC` | `[15:0]` `fault_est`, `[19:16]` `last_row`, `[23:20]` `last_col` |
-| `0x3C` | `INJ_CFG` | `[0]` enable, `[5:1]` row, `[10:6]` col, `[18:11]` cycle, `[20:19]` kind, `[21]` stream_en |
-| `0x40` | `INJ_MASK` | `[31:0]` bit-flip / stuck-at mask |
-| `0x44` | `TOTAL_CYCLES` | `[31:0]` cycle count of last completed tile |
+- **Route 1 (Docker, preferred on Windows):**
+  ```bash
+  docker build -t sapu-rtl .
+  docker run --rm -v ${PWD}/results:/workspace/sapu-rtl/results sapu-rtl
+  ```
+- **Route 2 (Linux / macOS / WSL2 Ubuntu):**
+  ```bash
+  sudo apt update && sudo apt install -y verilator yosys make g++ python3-pip python3-venv
+  python3 -m venv .venv && source .venv/bin/activate
+  pip install -r requirements.txt
+  make all
+  ```
 
-## How to Run
+## Verification Status
 
-```bash
-# On Linux / macOS / WSL with Verilator, Yosys, and cocotb installed:
-make all      # check-tools -> lint -> test -> synth -> campaign -> acceptance table
-make test     # run cocotb + Verilator testbenches
-make synth    # run Yosys generic synthesis for N=4, 8, 16
-
-# Reproducible Docker build & run:
-docker build -t sapu-rtl .
-docker run --rm sapu-rtl
-```
+| Check | Command | Result | Date |
+|---|---|---|---|
+| Tool check | `python scripts/check_tools.py` | Missing `verilator`, `yosys`, `make`, `cocotb` on Windows host; `numpy 2.5.4`, `pytest 9.1.1`, `matplotlib 3.11.2` present | 2026-12-19 |
+| Golden model tests | `python -m pytest -v tb/test_golden.py` | **PASS** (2/2 passed; 2000 clean FP=0, 32/32 single-bit det+corr) | 2026-12-19 |
+| Verilator `-Wall` lint | `make lint` | **NOT RUN** (`verilator` missing; Docker Desktop Linux engine pipe unavailable) | 2026-12-19 |
+| cocotb simulation suite | `make test` | **NOT RUN** (`verilator` and `cocotb` missing on Windows host) | 2026-12-19 |
+| Yosys synthesis (`N=4,8,16`) | `make synth` | **NOT RUN** (`yosys` missing on Windows host) | 2026-12-19 |
+| Campaign model estimate | `python scripts/campaign.py` | **PASS (model estimate)** — `results/campaign.csv` + PNGs generated (`ADAPTIVE` 87.0 cycles vs `L3` 114.0 at rate 0) | 2026-12-19 |
 
 ## Limitations
 
-- Verified in RTL simulation (`Verilator` + `cocotb`) and generic synthesis (`Yosys`), without physical FPGA place-and-route unless Vivado/nextpnr is installed.
+- On this Windows host, `verilator`, `yosys`, `make`, and `cocotb` are not installed and Docker Desktop's Linux engine failed to start, so RTL lint, cocotb simulation, and Yosys synthesis are marked `NOT RUN`.
 - Single-error ABFT correction per tile; multi-bit or streaming-input faults are detected as `UNCORRECTABLE` and recovered via tile recomputation.
-- Behavioural fault injection via `fault_injector.sv` (`INJECT_EN=0` for synthesis); no physical radiation testing.
-
-## Next Steps
-
-- Map INT8 CNN layers (`conv1`, `conv2`, `fc1`, `fc2`) onto `sapu_top` via an im2col DMA engine and tie into `sapu` for end-to-end accuracy studies.
-- Run FPGA board bring-up (Artix-7 / ECP5) and integrate SRAM ECC on weight/activation buffers.
+- Behavioural fault injection (`INJECT_EN=0` for synthesis); no radiation testing; generic synthesis only (no Vivado/nextpnr P&R).

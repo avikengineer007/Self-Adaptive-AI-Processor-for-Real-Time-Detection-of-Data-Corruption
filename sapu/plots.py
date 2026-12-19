@@ -129,4 +129,36 @@ def generate_all_plots(results_dir: str = "results") -> List[str]:
     plt.close(fig)
     saved.append(p5)
 
+    # 6. Pareto per fault rate (one panel per fault rate)
+    rates = sorted(df["fault_rate"].unique())
+    fig, axes = plt.subplots(1, len(rates), figsize=(3.8 * len(rates), 4.0), sharey=True)
+    if len(rates) == 1:
+        axes = [axes]
+    for ax, r in zip(axes, rates):
+        sub_r = (
+            df[df["fault_rate"] == r]
+            .groupby("config")[["mean_simulated_cost", "accuracy"]]
+            .mean()
+            .reset_index()
+        )
+        for _, row in sub_r.iterrows():
+            ax.scatter(row["mean_simulated_cost"], row["accuracy"] * 100.0, s=75)
+            ax.annotate(
+                row["config"],
+                (row["mean_simulated_cost"], row["accuracy"] * 100.0),
+                textcoords="offset points",
+                xytext=(4, 3),
+                fontsize=7,
+            )
+        ax.set_title(f"rate={r}")
+        ax.set_xlabel("Sim. Cost")
+        ax.grid(True, alpha=0.3)
+    axes[0].set_ylabel("Accuracy (%)")
+    fig.suptitle("Accuracy vs. Cost Pareto by Fault Rate")
+    p6 = os.path.join(results_dir, "pareto_per_rate.png")
+    fig.tight_layout()
+    fig.savefig(p6, dpi=150)
+    plt.close(fig)
+    saved.append(p6)
+
     return saved

@@ -1,0 +1,52 @@
+seed: 1234
+device: cpu
+results_dir: results
+data_dir: data
+
+model:
+  epochs: 3
+  batch_size: 128
+  lr: 0.001
+  checkpoint_path: results/model.pt
+
+abft:
+  eps_rel: 1.0e-4
+  eps_abs: 1.0e-3
+
+bounds:
+  n_batches: 20
+  margin: 0.1
+  bounds_path: results/bounds.json
+
+costs:
+  OFF: 1.0
+  BOUNDS: 1.02
+  ABFT: 1.08
+  ABFT_DMR: 2.2
+  recompute: 1.0
+  TMR: 3.0
+
+controller:
+  alpha: 0.2
+  escalate_threshold: 0.02
+  global_escalate_threshold: 0.01
+  deescalate_clean_steps: 200
+  energy_budget: null
+  criticality_samples: 500
+  criticality_path: results/criticality.json
+
+detector:
+  learned_detector: true
+  learned_detector_path: results/learned_detector.json
+
+experiments:
+  n_test_images: 1000
+  batch_size: 50
+  fault_rates: [0.0, 0.05, 0.2, 1.0, 3.0]
+  fault_kinds: ["bitflip_activation", "bitflip_weight", "multi_bit"]
+  bit_positions: ["random", "exponent"]
+  time_varying:
+    total_inferences: 2000
+    phase1_end: 600
+    phase2_end: 1200
+    high_rate: 2.0

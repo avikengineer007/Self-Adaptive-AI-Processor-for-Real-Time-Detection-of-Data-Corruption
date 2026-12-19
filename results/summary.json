@@ -1,0 +1,48 @@
+{
+  "clean_accuracy": 0.982,
+  "n_test_images": 1000,
+  "campaign_by_config": {
+    "ADAPTIVE": {
+      "accuracy": 0.9739666666666668,
+      "mean_simulated_cost": 4.7736,
+      "detection_coverage": 0.6556982816475334,
+      "residual_error_rate": 0.008766666666666667
+    },
+    "BOUNDS_ONLY": {
+      "accuracy": 0.9538,
+      "mean_simulated_cost": 4.08,
+      "detection_coverage": 0.550088520192925,
+      "residual_error_rate": 0.0299
+    },
+    "NONE": {
+      "accuracy": 0.9080999999999999,
+      "mean_simulated_cost": 4.0,
+      "detection_coverage": 0.2,
+      "residual_error_rate": 0.0767
+    },
+    "STATIC_ABFT": {
+      "accuracy": 0.9716333333333333,
+      "mean_simulated_cost": 4.5655,
+      "detection_coverage": 0.7948695145839236,
+      "residual_error_rate": 0.011233333333333335
+    },
+    "TMR": {
+      "accuracy": 0.9293999999999999,
+      "mean_simulated_cost": 12.0,
+      "detection_coverage": 0.2,
+      "residual_error_rate": 0.053733333333333334
+    }
+  },
+  "time_varying": {
+    "STATIC_ABFT": {
+      "accuracy": 0.9815,
+      "mean_simulated_cost": 4.4635,
+      "total_inferences": 2000.0
+    },
+    "ADAPTIVE": {
+      "accuracy": 0.9815,
+      "mean_simulated_cost": 4.3555,
+      "total_inferences": 2000.0
+    }
+  }
+}

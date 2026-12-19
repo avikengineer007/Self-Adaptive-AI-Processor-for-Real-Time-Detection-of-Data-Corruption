@@ -1,0 +1,16 @@
+# Yosys generic synthesis template (invoked by synth_report.py with -D params)
+read_verilog -sv rtl/sapu_pkg.sv
+read_verilog -sv rtl/pe.sv
+read_verilog -sv rtl/systolic_array.sv
+read_verilog -sv rtl/abft_encoder.sv
+read_verilog -sv rtl/abft_checker.sv
+read_verilog -sv rtl/abft_corrector.sv
+read_verilog -sv rtl/bounds_unit.sv
+read_verilog -sv rtl/fault_injector.sv
+read_verilog -sv rtl/adaptive_ctrl.sv
+read_verilog -sv rtl/csr.sv
+read_verilog -sv rtl/sapu_top.sv
+hierarchy -check -top sapu_top
+proc; opt; fsm; opt; memory; opt
+techmap; opt
+stat

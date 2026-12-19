@@ -1,0 +1,26 @@
+inference_idx,layer,event_type,details
+600,fc1,mode_change,"BOUNDS->ABFT: escalate(rate=0.0280, global=0.0600)"
+600,fc2,mode_change,"BOUNDS->ABFT: escalate(rate=0.0200, global=0.0600)"
+700,fc1,residual_error,count=1
+700,fc2,residual_error,count=1
+700,conv1,mode_change,"BOUNDS->ABFT: escalate(rate=0.0210, global=0.3528)"
+700,conv2,mode_change,"BOUNDS->ABFT: escalate(rate=0.0235, global=0.3528)"
+750,fc1,residual_error,count=2
+750,fc2,residual_error,count=1
+800,fc1,residual_error,count=1
+850,conv1,residual_error,count=2
+850,conv2,residual_error,count=2
+850,fc1,residual_error,count=2
+850,fc2,residual_error,count=1
+900,conv1,residual_error,count=1
+950,conv1,residual_error,count=3
+950,conv2,residual_error,count=1
+1000,conv2,residual_error,count=1
+1050,conv1,residual_error,count=3
+1050,conv2,residual_error,count=2
+1100,conv1,residual_error,count=1
+1100,conv2,residual_error,count=1
+1100,fc1,residual_error,count=1
+1150,conv1,residual_error,count=1
+1150,conv2,residual_error,count=1
+1150,fc1,residual_error,count=1
